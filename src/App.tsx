@@ -1,20 +1,170 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  AlertCircle,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LostItemSection } from './components/LostItemSection';
 import { RetentionCalculator } from './components/RetentionCalculator';
+import { auth, googleProvider, isWhitelistedAdmin } from './firebase';
+
+interface TopAlert {
+  id: number;
+  message: string;
+}
 
 export default function App() {
+  const [adminUser, setAdminUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [topAlert, setTopAlert] = useState<TopAlert | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const showTopAlert = useCallback((message: string) => {
+    setTopAlert({ id: Date.now(), message });
+  }, []);
+
+  useEffect(() => {
+    if (!topAlert) return;
+    const timer = window.setTimeout(() => {
+      setTopAlert(null);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [topAlert]);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        if (isWhitelistedAdmin(user)) {
+          setAdminUser(user);
+        } else {
+          const deniedEmail = user.email ?? '알 수 없는 계정';
+          setAdminUser(null);
+          showTopAlert(
+            `관리자 계정이 아닙니다(${deniedEmail}). 허용된 계정으로만 접근할 수 있습니다.`,
+          );
+          void signOut(auth);
+        }
+      } else {
+        setAdminUser(null);
+      }
+      setAuthReady(true);
+    });
+
+    return unsubscribe;
+  }, [showTopAlert]);
+
+  const handleAdminLogin = async () => {
+    if (isSigningIn) return;
+    setIsSigningIn(true);
+
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      if (!isWhitelistedAdmin(credential.user)) {
+        const deniedEmail = credential.user.email ?? '알 수 없는 계정';
+        await signOut(auth);
+        setAdminUser(null);
+        showTopAlert(
+          `관리자 계정이 아닙니다(${deniedEmail}). 허용된 계정으로만 접근할 수 있습니다.`,
+        );
+      }
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (
+        code !== 'auth/popup-closed-by-user' &&
+        code !== 'auth/cancelled-popup-request'
+      ) {
+        showTopAlert(
+          'Google 로그인을 완료하지 못했습니다. 팝업 차단 설정을 확인한 뒤 다시 시도해 주세요.',
+        );
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    await signOut(auth);
+    setAdminUser(null);
+  };
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        {/* Top Red Alert Banner (slides down on enter, fades out after 3 seconds) */}
+        <div className="fixed top-4 inset-x-0 z-50 px-4 flex justify-center pointer-events-none">
+          <AnimatePresence mode="wait">
+            {topAlert && (
+              <motion.div
+                key={topAlert.id}
+                role="alert"
+                aria-live="assertive"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -28 }
+                }
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, y: 0 }
+                }
+                exit={{
+                  opacity: 0,
+                  transition: { duration: 0.25, ease: 'easeOut' },
+                }}
+                transition={{
+                  duration: prefersReducedMotion ? 0.12 : 0.28,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="pointer-events-auto w-full max-w-2xl bg-rose-600 text-white border border-rose-700 rounded-xl shadow-lg px-4 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <p className="text-sm font-medium leading-snug break-words">
+                    {topAlert.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="알림 닫기"
+                  onClick={() => setTopAlert(null)}
+                  className="p-1 rounded-lg text-rose-100 hover:text-white hover:bg-rose-700 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
         {/* Top Bar Contract: Brand wordmark — Nav links — Primary action */}
         <header className="bg-white border-b border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-            <a
-              href="#top"
-              className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
-            >
-              분실물 관리 데스크
-            </a>
+            <div className="flex items-baseline gap-2.5 whitespace-nowrap shrink-0">
+              <a
+                href="#top"
+                className="text-base font-bold tracking-tight text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+              >
+                분실물 관리 데스크
+              </a>
+              <span className="text-xs font-medium text-slate-500">
+                제작자:강해인
+              </span>
+            </div>
 
             <nav
               aria-label="주요 섹션 이동"
@@ -40,13 +190,33 @@ export default function App() {
               </a>
             </nav>
 
-            <div className="flex items-center shrink-0">
-              <a
-                href="#retention-calculator"
-                className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
-              >
-                기한 판정하기
-              </a>
+            <div className="flex items-center gap-3 shrink-0">
+              {authReady && adminUser ? (
+                <div className="flex items-center gap-2.5">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                    관리자 ({adminUser.email})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdminLogout()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                    로그아웃
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!authReady || isSigningIn}
+                  onClick={() => void handleAdminLogin()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  {isSigningIn ? '로그인 중...' : '관리자 로그인'}
+                </button>
+              )}
             </div>
           </div>
         </header>
@@ -68,7 +238,10 @@ export default function App() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7">
-              <LostItemSection />
+              <LostItemSection
+                isAdmin={Boolean(adminUser)}
+                onNotifyError={showTopAlert}
+              />
             </div>
             <div className="lg:col-span-5">
               <RetentionCalculator />

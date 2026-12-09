@@ -28,6 +28,10 @@
           "enum": ["보관중", "반환 완료"],
           "description": "현재 보관 상태"
         },
+        "photos": {
+          "type": "array",
+          "description": "압축된 분실물 사진 데이터 URL 목록 (최대 3장)"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

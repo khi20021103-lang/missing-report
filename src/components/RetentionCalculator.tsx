@@ -28,19 +28,56 @@ function parseUtcDateMillis(dateStr: string): number | null {
   return Number.isNaN(utc) ? null : utc;
 }
 
+function getValidationErrors(
+  foundDate: string,
+  baseDate: string,
+  retentionDaysInput: string,
+): { dateOrderError: string | null; retentionDaysError: string | null } {
+  let dateOrderError: string | null = null;
+  let retentionDaysError: string | null = null;
+
+  if (foundDate && baseDate) {
+    const foundUtc = parseUtcDateMillis(foundDate);
+    const baseUtc = parseUtcDateMillis(baseDate);
+    if (foundUtc !== null && baseUtc !== null && baseUtc < foundUtc) {
+      dateOrderError =
+        '기준일이 습득일보다 빠릅니다. 습득일과 같거나 이후 날짜를 선택해 주세요.';
+    }
+  }
+
+  const trimmedDays = retentionDaysInput.trim();
+  if (trimmedDays !== '') {
+    const retentionDays = Number(trimmedDays);
+    if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+      retentionDaysError =
+        '보관 기한(일)은 0 이하일 수 없습니다. 1일 이상의 정수를 입력해 주세요.';
+    } else if (!Number.isInteger(retentionDays)) {
+      retentionDaysError = '보관 기한(일)은 소수점 없는 정수로 입력해 주세요.';
+    }
+  }
+
+  return { dateOrderError, retentionDaysError };
+}
+
 export function RetentionCalculator() {
   const [foundDate, setFoundDate] = useState('');
   const [baseDate, setBaseDate] = useState(getTodayDateString);
   const [retentionDaysInput, setRetentionDaysInput] = useState('14');
-  const [calcError, setCalcError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<RetentionResult | null>(null);
+
+  const { dateOrderError, retentionDaysError } = getValidationErrors(
+    foundDate,
+    baseDate,
+    retentionDaysInput,
+  );
 
   const handleCalculate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setCalcError(null);
+    setSubmitError(null);
 
     if (!foundDate || !baseDate || !retentionDaysInput.trim()) {
-      setCalcError('습득일, 기준일, 보관 기한(일)을 모두 입력해 주세요.');
+      setSubmitError('습득일, 기준일, 보관 기한(일)을 모두 입력해 주세요.');
       setResult(null);
       return;
     }
@@ -48,21 +85,30 @@ export function RetentionCalculator() {
     const foundUtc = parseUtcDateMillis(foundDate);
     const baseUtc = parseUtcDateMillis(baseDate);
     if (foundUtc === null || baseUtc === null) {
-      setCalcError('유효한 날짜 형식을 선택해 주세요.');
-      setResult(null);
-      return;
-    }
-
-    const retentionDays = Number(retentionDaysInput);
-    if (!Number.isInteger(retentionDays) || retentionDays <= 0) {
-      setCalcError('보관 기한(일)은 1 이상의 정수로 입력해 주세요.');
+      setSubmitError('유효한 날짜 형식을 선택해 주세요.');
       setResult(null);
       return;
     }
 
     const elapsedDays = Math.round((baseUtc - foundUtc) / 86_400_000);
     if (elapsedDays < 0) {
-      setCalcError('기준일은 습득일보다 같거나 이후여야 합니다.');
+      setSubmitError(
+        '기준일이 습득일보다 빠릅니다. 습득일과 같거나 이후 날짜로 수정해 주세요.',
+      );
+      setResult(null);
+      return;
+    }
+
+    const retentionDays = Number(retentionDaysInput.trim());
+    if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+      setSubmitError(
+        '보관 기한(일)은 0 이하로 설정할 수 없습니다. 1일 이상의 값을 입력해 주세요.',
+      );
+      setResult(null);
+      return;
+    }
+    if (!Number.isInteger(retentionDays)) {
+      setSubmitError('보관 기한(일)은 정수로 입력해 주세요.');
       setResult(null);
       return;
     }
@@ -115,9 +161,14 @@ export function RetentionCalculator() {
               value={foundDate}
               onChange={(e) => {
                 setFoundDate(e.target.value);
-                if (calcError) setCalcError(null);
+                setSubmitError(null);
+                setResult(null);
               }}
-              className="w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors"
+              className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
+                dateOrderError
+                  ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                  : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+              }`}
             />
           </div>
 
@@ -134,12 +185,28 @@ export function RetentionCalculator() {
               type="date"
               required
               value={baseDate}
+              aria-invalid={Boolean(dateOrderError)}
+              aria-describedby={dateOrderError ? 'base-date-error' : undefined}
               onChange={(e) => {
                 setBaseDate(e.target.value);
-                if (calcError) setCalcError(null);
+                setSubmitError(null);
+                setResult(null);
               }}
-              className="w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors"
+              className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
+                dateOrderError
+                  ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                  : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+              }`}
             />
+            {dateOrderError && (
+              <p
+                id="base-date-error"
+                role="alert"
+                className="text-xs text-rose-600 font-medium"
+              >
+                {dateOrderError}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -158,18 +225,36 @@ export function RetentionCalculator() {
               step={1}
               required
               value={retentionDaysInput}
+              aria-invalid={Boolean(retentionDaysError)}
+              aria-describedby={
+                retentionDaysError ? 'retention-days-error' : undefined
+              }
               onChange={(e) => {
                 setRetentionDaysInput(e.target.value);
-                if (calcError) setCalcError(null);
+                setSubmitError(null);
+                setResult(null);
               }}
               placeholder="예: 14"
-              className="w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors"
+              className={`w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 bg-white border rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
+                retentionDaysError
+                  ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20'
+                  : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20'
+              }`}
             />
+            {retentionDaysError && (
+              <p
+                id="retention-days-error"
+                role="alert"
+                className="text-xs text-rose-600 font-medium"
+              >
+                {retentionDaysError}
+              </p>
+            )}
           </div>
 
-          {calcError && (
+          {submitError && !dateOrderError && !retentionDaysError && (
             <p role="alert" className="text-sm text-rose-600 font-medium">
-              {calcError}
+              {submitError}
             </p>
           )}
 

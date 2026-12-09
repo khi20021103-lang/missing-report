@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -11,6 +11,22 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const ADMIN_WHITELIST_EMAILS = ['khi20021103@gmail.com'] as const;
+
+export function isWhitelistedAdmin(user: User | null): boolean {
+  if (!user || !user.email) {
+    return false;
+  }
+  return (
+    user.emailVerified &&
+    ADMIN_WHITELIST_EMAILS.includes(
+      user.email.toLowerCase() as (typeof ADMIN_WHITELIST_EMAILS)[number],
+    )
+  );
+}
 
 export const LOST_ITEMS_COLLECTION = 'lost_items';
 
@@ -21,6 +37,8 @@ export const LOST_ITEM_LIMITS = {
   categoryMax: 40,
   foundLocationMin: 1,
   foundLocationMax: 80,
+  maxPhotos: 3,
+  maxPhotoDataLength: 160000,
   queryLimit: 100,
 } as const;
 
@@ -32,6 +50,7 @@ export interface LostItemRecord {
   category: string;
   foundLocation: string;
   status: LostItemStatus;
+  photos?: string[];
   createdAt: Timestamp | null;
   returnedAt?: Timestamp | null;
 }
