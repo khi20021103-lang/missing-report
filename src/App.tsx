@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LostItemSection } from './components/LostItemSection';
 import { RetentionCalculator } from './components/RetentionCalculator';
@@ -28,19 +27,33 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [topAlert, setTopAlert] = useState<TopAlert | null>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const [isAlertExiting, setIsAlertExiting] = useState(false);
 
   const showTopAlert = useCallback((message: string) => {
+    setIsAlertExiting(false);
     setTopAlert({ id: Date.now(), message });
   }, []);
 
+  const dismissTopAlert = useCallback(() => {
+    setIsAlertExiting(true);
+  }, []);
+
   useEffect(() => {
-    if (!topAlert) return;
+    if (!topAlert || isAlertExiting) return;
     const timer = window.setTimeout(() => {
-      setTopAlert(null);
+      setIsAlertExiting(true);
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [topAlert]);
+  }, [topAlert, isAlertExiting]);
+
+  useEffect(() => {
+    if (!isAlertExiting) return;
+    const exitTimer = window.setTimeout(() => {
+      setTopAlert(null);
+      setIsAlertExiting(false);
+    }, 250);
+    return () => window.clearTimeout(exitTimer);
+  }, [isAlertExiting]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -105,51 +118,33 @@ export default function App() {
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         {/* Top Red Alert Banner (slides down on enter, fades out after 3 seconds) */}
-        <div className="fixed top-4 inset-x-0 z-50 px-4 flex justify-center pointer-events-none">
-          <AnimatePresence mode="wait">
-            {topAlert && (
-              <motion.div
-                key={topAlert.id}
-                role="alert"
-                aria-live="assertive"
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -28 }
-                }
-                animate={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 1, y: 0 }
-                }
-                exit={{
-                  opacity: 0,
-                  transition: { duration: 0.25, ease: 'easeOut' },
-                }}
-                transition={{
-                  duration: prefersReducedMotion ? 0.12 : 0.28,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="pointer-events-auto w-full max-w-2xl bg-rose-600 text-white border border-rose-700 rounded-xl shadow-lg px-4 py-3 flex items-center justify-between gap-3"
+        {topAlert && (
+          <div className="fixed top-4 inset-x-0 z-50 px-4 flex justify-center pointer-events-none">
+            <div
+              key={topAlert.id}
+              role="alert"
+              aria-live="assertive"
+              className={`pointer-events-auto w-full max-w-2xl bg-rose-600 text-white border border-rose-700 rounded-xl shadow-lg px-4 py-3 flex items-center justify-between gap-3 transition-opacity duration-250 ease-out ${
+                isAlertExiting ? 'opacity-0' : 'animate-alert-enter'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <p className="text-sm font-medium leading-snug break-words">
+                  {topAlert.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="알림 닫기"
+                onClick={dismissTopAlert}
+                className="p-1 rounded-lg text-rose-100 hover:text-white hover:bg-rose-700 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <p className="text-sm font-medium leading-snug break-words">
-                    {topAlert.message}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="알림 닫기"
-                  onClick={() => setTopAlert(null)}
-                  className="p-1 rounded-lg text-rose-100 hover:text-white hover:bg-rose-700 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Top Bar Contract: Brand wordmark — Nav links — Primary action */}
         <header className="bg-white border-b border-slate-200">
