@@ -116,6 +116,7 @@ export function LostItemSection({
   const [itemName, setItemName] = useState('');
   const [category, setCategory] = useState('');
   const [foundLocation, setFoundLocation] = useState('');
+  const [storageLocation, setStorageLocation] = useState('');
   const [enablePhotoUpload, setEnablePhotoUpload] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [isProcessingPhotos, setIsProcessingPhotos] = useState(false);
@@ -173,6 +174,11 @@ export function LostItemSection({
             itemName: String(data.itemName ?? ''),
             category: String(data.category ?? ''),
             foundLocation: String(data.foundLocation ?? ''),
+            storageLocation:
+              typeof data.storageLocation === 'string' &&
+              data.storageLocation.trim()
+                ? data.storageLocation
+                : undefined,
             status: data.status === '반환 완료' ? '반환 완료' : '보관중',
             photos: parsedPhotos,
             createdAt: (data.createdAt as Timestamp | null) ?? null,
@@ -309,16 +315,23 @@ export function LostItemSection({
     const trimmedName = itemName.trim();
     const trimmedCategory = category.trim();
     const trimmedLocation = foundLocation.trim();
+    const trimmedStorageLocation = storageLocation.trim();
 
-    if (!trimmedName || !trimmedCategory || !trimmedLocation) {
-      setFormError('물품명, 분류, 발견 장소를 모두 입력해 주세요.');
+    if (
+      !trimmedName ||
+      !trimmedCategory ||
+      !trimmedLocation ||
+      !trimmedStorageLocation
+    ) {
+      setFormError('물품명, 분류, 발견 장소, 보관 장소를 모두 입력해 주세요.');
       return;
     }
 
     if (
       trimmedName.length > LOST_ITEM_LIMITS.itemNameMax ||
       trimmedCategory.length > LOST_ITEM_LIMITS.categoryMax ||
-      trimmedLocation.length > LOST_ITEM_LIMITS.foundLocationMax
+      trimmedLocation.length > LOST_ITEM_LIMITS.foundLocationMax ||
+      trimmedStorageLocation.length > LOST_ITEM_LIMITS.storageLocationMax
     ) {
       setFormError('입력 가능한 최대 글자 수를 초과했습니다.');
       return;
@@ -330,6 +343,7 @@ export function LostItemSection({
         itemName: trimmedName,
         category: trimmedCategory,
         foundLocation: trimmedLocation,
+        storageLocation: trimmedStorageLocation,
         status: '보관중',
         createdAt: serverTimestamp(),
       };
@@ -341,6 +355,7 @@ export function LostItemSection({
       setItemName('');
       setCategory('');
       setFoundLocation('');
+      setStorageLocation('');
       setPhotos([]);
       setPhotoError(null);
     } catch (error) {
@@ -447,7 +462,7 @@ export function LostItemSection({
         </div>
 
         <form onSubmit={handleRegister} noValidate className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="item-name"
@@ -519,6 +534,29 @@ export function LostItemSection({
                   if (formError) setFormError(null);
                 }}
                 placeholder="예: 중앙도서관 2층"
+                className="w-full h-11 px-3.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="storage-location"
+                className="block text-sm font-medium text-slate-700"
+              >
+                보관 장소
+              </label>
+              <input
+                id="storage-location"
+                name="storageLocation"
+                type="text"
+                required
+                maxLength={LOST_ITEM_LIMITS.storageLocationMax}
+                value={storageLocation}
+                onChange={(e) => {
+                  setStorageLocation(e.target.value);
+                  if (formError) setFormError(null);
+                }}
+                placeholder="예: 학생회관 1층 보관함"
                 className="w-full h-11 px-3.5 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-colors"
               />
             </div>
@@ -770,7 +808,7 @@ export function LostItemSection({
               </p>
               <p className="text-xs text-slate-500">
                 {items.length === 0
-                  ? '위 입력칸에 물품명, 분류, 발견 장소를 입력하고 등록하기를 눌러 주세요.'
+                  ? '위 입력칸에 물품명, 분류, 발견 장소, 보관 장소를 입력하고 등록하기를 눌러 주세요.'
                   : '검색어를 바꾸거나 분류·상태 필터를 초기화해 보세요.'}
               </p>
             </div>
@@ -820,7 +858,13 @@ export function LostItemSection({
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span>{item.category}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{item.foundLocation}</span>
+                    <span>발견: {item.foundLocation}</span>
+                    {item.storageLocation && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>보관: {item.storageLocation}</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
                       {formatTimestamp(item.createdAt)}

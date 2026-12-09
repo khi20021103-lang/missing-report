@@ -52,14 +52,15 @@ service cloud.firestore {
         && data.foundLocation is string
         && data.foundLocation.size() >= 1
         && data.foundLocation.size() <= 80
+        && (!('storageLocation' in data) || (data.storageLocation is string && data.storageLocation.size() >= 1 && data.storageLocation.size() <= 80))
         && data.status in ['보관중', '반환 완료']
         && (!('photos' in data) || isValidPhotosList(data.photos))
         && data.createdAt is timestamp;
     }
 
     function isValidLostItemCreate(data) {
-      return data.keys().hasAll(['itemName', 'category', 'foundLocation', 'status', 'createdAt'])
-        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'status', 'createdAt', 'photos'])
+      return data.keys().hasAll(['itemName', 'category', 'foundLocation', 'storageLocation', 'status', 'createdAt'])
+        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'storageLocation', 'status', 'createdAt', 'photos'])
         && isValidLostItemFields(data)
         && data.status == '보관중'
         && data.createdAt == request.time;
@@ -67,7 +68,7 @@ service cloud.firestore {
 
     function isValidLostItemReturn(data, prev) {
       return data.keys().hasAll(['itemName', 'category', 'foundLocation', 'status', 'createdAt', 'returnedAt'])
-        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'status', 'createdAt', 'returnedAt', 'photos'])
+        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'storageLocation', 'status', 'createdAt', 'returnedAt', 'photos'])
         && isValidLostItemFields(data)
         && prev.status == '보관중'
         && data.status == '반환 완료'
@@ -76,6 +77,7 @@ service cloud.firestore {
         && data.itemName == prev.itemName
         && data.category == prev.category
         && data.foundLocation == prev.foundLocation
+        && (!('storageLocation' in prev) ? !('storageLocation' in data) : ('storageLocation' in data && data.storageLocation == prev.storageLocation))
         && data.createdAt == prev.createdAt
         && (!('photos' in prev) ? !('photos' in data) : ('photos' in data && data.photos == prev.photos))
         && data.diff(prev).affectedKeys().hasOnly(['status', 'returnedAt']);

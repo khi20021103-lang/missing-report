@@ -37,6 +37,8 @@ export const LOST_ITEM_LIMITS = {
   categoryMax: 40,
   foundLocationMin: 1,
   foundLocationMax: 80,
+  storageLocationMin: 1,
+  storageLocationMax: 80,
   maxPhotos: 3,
   maxPhotoDataLength: 160000,
   queryLimit: 100,
@@ -49,6 +51,7 @@ export interface LostItemRecord {
   itemName: string;
   category: string;
   foundLocation: string;
+  storageLocation?: string;
   status: LostItemStatus;
   photos?: string[];
   createdAt: Timestamp | null;
