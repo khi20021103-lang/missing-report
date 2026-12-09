@@ -19,6 +19,10 @@
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- standalone-fallback -->
+    <link rel="stylesheet" href="./standalone/app.css" />
+    <script defer src="./standalone/app.js"></script>
+    <!-- /standalone-fallback -->
   </body>
 </html>
 

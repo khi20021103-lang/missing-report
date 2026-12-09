@@ -96,7 +96,16 @@ export default function App() {
         typeof error === 'object' && error !== null && 'code' in error
           ? String((error as { code?: unknown }).code)
           : '';
-      if (
+      if (code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname || '현재 도메인';
+        showTopAlert(
+          `현재 도메인(${host})이 Firebase 승인 도메인에 등록되지 않았습니다. Firebase Console에서 승인 도메인에 추가해 주세요.`,
+        );
+      } else if (code === 'auth/operation-not-supported-in-this-environment') {
+        showTopAlert(
+          '로컬 파일(file://) 환경에서는 Google 로그인이 제한됩니다. GitHub Pages 등 웹 서버에서 실행해 주세요.',
+        );
+      } else if (
         code !== 'auth/popup-closed-by-user' &&
         code !== 'auth/cancelled-popup-request'
       ) {
