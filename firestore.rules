@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLostItemFields(data) {
+      return data.itemName is string
+        && data.itemName.size() >= 1
+        && data.itemName.size() <= 80
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 40
+        && data.foundLocation is string
+        && data.foundLocation.size() >= 1
+        && data.foundLocation.size() <= 80
+        && data.status in ['보관중', '반환 완료']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLostItemCreate(data) {
+      return data.keys().hasAll(['itemName', 'category', 'foundLocation', 'status', 'createdAt'])
+        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'status', 'createdAt'])
+        && isValidLostItemFields(data)
+        && data.status == '보관중'
+        && data.createdAt == request.time;
+    }
+
+    function isValidLostItemReturn(data, prev) {
+      return data.keys().hasAll(['itemName', 'category', 'foundLocation', 'status', 'createdAt', 'returnedAt'])
+        && data.keys().hasOnly(['itemName', 'category', 'foundLocation', 'status', 'createdAt', 'returnedAt'])
+        && isValidLostItemFields(data)
+        && prev.status == '보관중'
+        && data.status == '반환 완료'
+        && data.returnedAt is timestamp
+        && data.returnedAt == request.time
+        && data.itemName == prev.itemName
+        && data.category == prev.category
+        && data.foundLocation == prev.foundLocation
+        && data.createdAt == prev.createdAt
+        && data.diff(prev).affectedKeys().hasOnly(['status', 'returnedAt']);
+    }
+
+    match /lost_items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(itemId) && isValidLostItemCreate(incoming());
+      allow update: if isValidId(itemId) && isValidLostItemReturn(incoming(), existing());
+      allow delete: if false;
+    }
+  }
+}

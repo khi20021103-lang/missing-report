@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "LostItem": {
+      "title": "LostItem",
+      "description": "등록된 분실물 항목 (개인정보 미포함)",
+      "type": "object",
+      "properties": {
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "물품명"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "분류"
+        },
+        "foundLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "발견 장소"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["보관중", "반환 완료"],
+          "description": "현재 보관 상태"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "등록 시각"
+        },
+        "returnedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "반환 완료 처리 시각"
+        }
+      },
+      "required": ["itemName", "category", "foundLocation", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/lost_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/LostItem"
+      },
+      "description": "분실물 등록 및 보관 상태 목록"
+    }
+  }
+}
