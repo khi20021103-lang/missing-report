@@ -56,23 +56,30 @@ export default function App() {
   }, [isAlertExiting]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        if (isWhitelistedAdmin(user)) {
-          setAdminUser(user);
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        if (user) {
+          if (isWhitelistedAdmin(user)) {
+            setAdminUser(user);
+          } else {
+            const deniedEmail = user.email ?? '알 수 없는 계정';
+            setAdminUser(null);
+            showTopAlert(
+              `관리자 계정이 아닙니다(${deniedEmail}). 허용된 계정으로만 접근할 수 있습니다.`,
+            );
+            void signOut(auth);
+          }
         } else {
-          const deniedEmail = user.email ?? '알 수 없는 계정';
           setAdminUser(null);
-          showTopAlert(
-            `관리자 계정이 아닙니다(${deniedEmail}). 허용된 계정으로만 접근할 수 있습니다.`,
-          );
-          void signOut(auth);
         }
-      } else {
+        setAuthReady(true);
+      },
+      () => {
         setAdminUser(null);
-      }
-      setAuthReady(true);
-    });
+        setAuthReady(true);
+      },
+    );
 
     return unsubscribe;
   }, [showTopAlert]);

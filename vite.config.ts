@@ -5,20 +5,53 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {viteSingleFile} from 'vite-plugin-singlefile';
 
+function escapeControlCharsInScripts(html: string): string {
+  return html.replace(
+    /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
+    (_full, attrs: string, body: string) => {
+      const safeBody = body.replace(
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,
+        (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+      );
+      return `<script${attrs}>${safeBody}</script>`;
+    },
+  );
+}
+
 export default defineConfig(() => {
   return {
     base: './',
     plugins: [
       react(),
       tailwindcss(),
-      viteSingleFile(),
       {
         name: 'strip-standalone-fallback',
-        transformIndexHtml(html: string): string {
-          return html.replace(
-            /<!-- standalone-fallback -->[\s\S]*?<!-- \/standalone-fallback -->\s*/g,
-            '',
-          );
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html: string): string {
+            return html.replace(
+              /<!-- standalone-fallback -->[\s\S]*?<!-- \/standalone-fallback -->\s*/g,
+              '',
+            );
+          },
+        },
+      },
+      viteSingleFile(),
+      {
+        name: 'sanitize-dist-html-control-chars',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distIndex = path.resolve(__dirname, 'dist/index.html');
+          if (fs.existsSync(distIndex)) {
+            const html = fs.readFileSync(distIndex, 'utf8');
+            const sanitized = escapeControlCharsInScripts(html);
+            if (sanitized !== html) {
+              fs.writeFileSync(distIndex, sanitized, 'utf8');
+            }
+          }
         },
       },
       // Copies src/assets into dist/ so root-relative URLs like
